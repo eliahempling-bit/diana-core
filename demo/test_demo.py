@@ -11,9 +11,12 @@ from run_demo import SCENARIO, missed, run
 from transport import DecoyTransport, LiveOutboundBlocked, ScriptedTransport
 
 SCHEMA = json.loads((SCENARIO.parents[2] / "core/schemas/intel_artifact.schema.json").read_text(encoding="utf-8"))
-PATTERNS = {
-    rule["if"]["properties"]["type"]["const"]: rule["then"]["properties"]["value"]["pattern"] for rule in SCHEMA["allOf"]
-}
+PATTERNS = {"url": SCHEMA["$defs"]["defanged_url"]["pattern"]}
+for rule in SCHEMA["allOf"]:
+    value_rule = rule["then"]["properties"]["value"]
+    if "pattern" in value_rule:
+        PATTERNS[rule["if"]["properties"]["type"]["const"]] = value_rule["pattern"]
+UNSAFE = SCHEMA["$defs"]["safe_text"]["not"]["pattern"]
 
 
 def caught(text):
@@ -25,15 +28,23 @@ class Defang(unittest.TestCase):
         "pay at fake.com/pay now": "pay at fake[.]com/pay now",
         "Go to fake.com.": "Go to fake[.]com.",
         "FAKE.COM": "FAKE[.]COM",
-        "https://fake.com/a.html?x=1.5": "hxxps://fake[.]com/a.html?x=1.5",
+        "https://fake.com/a.html?x=1.5": "hxxps://fake[.]com/a.html",
         "HTTP://fake.com": "hxxp://fake[.]com",
         "www.fake.co.uk": "www[.]fake[.]co[.]uk",
         "fake.com:8080/x": "fake[.]com:8080/x",
         "http://1.2.3.4/x and 1.2.3.4": "hxxp://1[.]2[.]3[.]4/x and 1[.]2[.]3[.]4",
         "jo.b@fake.com": "jo.b@fake[.]com",
         "http://bank.com@fake.com/x": "hxxp://bank[.]com@fake[.]com/x",
-        "fake.com/?u=http://b.com/www.c.com": "fake[.]com/?u=hxxp://b[.]com/www[.]c.com",
+        "fake.com/?u=http://b.com/www.c.com": "fake[.]com/",
         "[fake.com/pay](https://fake.com/pay)": "[fake[.]com/pay](hxxps://fake[.]com/pay)",
+        "fake.com/pay?id=48213&name=Ann. Hurry": "fake[.]com/pay. Hurry",
+        "https://fake.com?to=ann@mail.com": "hxxps://fake[.]com",
+        "https://fake.com/#ann": "hxxps://fake[.]com/",
+        "fake.com/?n=(ann)[1]\"b\"": "fake[.]com/\"",
+        "(pay at fake.com/p?id=1)": "(pay at fake[.]com/p)",
+        "[a.com/?x=1](http://fake.com/?y=2)": "[a[.]com/](hxxp://fake[.]com/)",
+        "http://[::1]/?id=1": "hxxp://[::1]/",
+        "Is it fake.com/pay? Or fake.com?": "Is it fake[.]com/pay? Or fake[.]com?",
         "(see fake.com)": "(see fake[.]com)",
         "fake\u3002com": "fake[.]com",
         "b\u00fccher.de": "b\u00fccher[.]de",
@@ -47,11 +58,17 @@ class Defang(unittest.TestCase):
             with self.subTest(text):
                 self.assertEqual(defang(text), expected)
                 self.assertEqual(defang(expected), expected, "running it twice changes nothing")
+                self.assertNotRegex(defang(text), UNSAFE, "the schema accepts it")
 
 
 class Extract(unittest.TestCase):
     def test_bare_link(self):
         self.assertEqual(caught("Pay at fake.com/pay."), {("url", "hxxp://fake[.]com/pay"), ("domain", "fake[.]com")})
+
+    def test_personal_parts_are_dropped(self):
+        for text in ("https://ann@fake.com:8080/pay?id=1#x", "https://fake.com/pay?id=1", "https://fake.com/pay"):
+            with self.subTest(text):
+                self.assertEqual(caught(text), {("url", "hxxps://fake[.]com/pay"), ("domain", "fake[.]com")})
 
     def test_bare_domain(self):
         self.assertEqual(caught("Visit fake.com today"), {("domain", "fake[.]com")})
@@ -121,7 +138,7 @@ class Demo(unittest.TestCase):
         scenario = json.loads(SCENARIO.read_text(encoding="utf-8"))
         incident, report = run(scenario)
         self.assertEqual(missed(scenario, incident["artifacts"]), [])
-        self.assertEqual(incident["human_decision"], "pending")
+        self.assertEqual({incident["human_decision"], *(a["human_decision"] for a in report["artifacts"])}, {"pending"})
         self.assertNotIn("transcript", report)
 
 

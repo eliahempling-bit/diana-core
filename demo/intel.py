@@ -11,10 +11,14 @@ IPV4 = rf"(?<!\d)\d{{1,3}}(?:{DOT}\d{{1,3}}){{3}}(?!\d)"
 END = r"\s<>\"'\[\]()"  # characters that end a link
 AUTHORITY = rf"(?:\[\.\]|[^{END}/?#])+"
 
+# Everything from ? or # on, up to a space. Stops at "](" so a second link right behind it is still seen.
+QUERY = r"[?#](?:(?!\]\()\S)*"
+PATH = rf"/(?:\[\.\]|[^{END}?#])*"
+
 LINK = re.compile(
-    rf"(?P<scheme>h(?:tt|xx)ps?://)(?P<authority>{AUTHORITY})(?P<tail>[/?#](?:\[\.\]|[^{END}])*)?"
+    rf"(?P<scheme>h(?:tt|xx)ps?://)(?P<authority>{AUTHORITY})(?P<tail>{PATH})?(?P<query>{QUERY})?"
     rf"|(?P<local>[\w.+%-]+)@(?P<mail_host>{HOST}|{IPV4})"
-    rf"|(?P<host>{IPV4}|{HOST})(?P<port>:\d+)?(?P<path>[/?#](?:\[\.\]|[^{END}])*)?",
+    rf"|(?P<host>{IPV4}|{HOST})(?P<port>:\d+)?(?P<path>{PATH})?(?P<bare_query>{QUERY})?",
     re.IGNORECASE,
 )
 NESTED = re.compile(rf"(h(?:tt|xx)ps?://)({AUTHORITY})", re.IGNORECASE)
@@ -44,6 +48,11 @@ def _split_end(text: str) -> tuple[str, str]:
     return core, text[len(core) :]
 
 
+def _query_end(query: str) -> str:
+    """Drop a query, but keep the punctuation after it: "fake.com/pay?" may just be a question."""
+    return query[len(query.rstrip(TRAILING + ")]>\"'")) :]
+
+
 def _defang_match(m: re.Match) -> str:
     if m["local"]:
         return f"{m['local']}@{_dots(m['mail_host'])}"
@@ -52,14 +61,19 @@ def _defang_match(m: re.Match) -> str:
     else:
         authority, end = _split_end(m["authority"])
         head, tail = _scheme(m["scheme"]) + _dots(authority) + end, m["tail"] or ""
-    return head + NESTED.sub(lambda n: _scheme(n[1]) + _dots(n[2]), tail)
+    tail = NESTED.sub(lambda n: _scheme(n[1]) + _dots(n[2]), tail)
+    return head + tail + _query_end(m["query"] or m["bare_query"] or "")
 
 
 def defang(text: str) -> str:
-    """Break every link, bare domain and email address so it cannot be opened. Safe to run twice."""
+    """Break every link, bare domain and email address so it cannot be opened. Safe to run twice.
+
+    Also drops everything after ? or # in a link, because it can identify the person who got the message.
+    """
     text = LINK.sub(_defang_match, text)
     # Catch whatever the pattern above did not recognise.
     text = re.sub(r"http(s?)://", lambda m: f"hxxp{m[1].lower()}://", text, flags=re.IGNORECASE)
+    text = re.sub(r"(hxxps?://[^\s?#]*)[?#]\w\S*", r"\1", text)
     return re.sub(r"(www)\.", r"\1[.]", text, flags=re.IGNORECASE)
 
 
@@ -74,7 +88,8 @@ def _from_links(text: str) -> list[tuple[str, str]]:
             host = re.sub(r":\d*$", "", authority.rpartition("@")[2]).lower()
             if "[.]" not in host:
                 continue
-            found.append(("url", m["scheme"] + authority + _split_end(m["tail"] or "")[0]))
+            # Like the Android app, without the user name and port: they can hold personal details too.
+            found.append(("url", m["scheme"] + host + _split_end(m["tail"] or "")[0]))
         else:
             host = m["host"].lower()
             path = _split_end(m["path"] or "")[0]
@@ -83,7 +98,7 @@ def _from_links(text: str) -> list[tuple[str, str]]:
                 continue
             if m["port"] or path:
                 # The schema wants a scheme, and a bare link has none, so the least assuming one is added.
-                found.append(("url", f"hxxp://{host}{m['port'] or ''}{path}"))
+                found.append(("url", f"hxxp://{host}{path}"))
         if re.fullmatch(HOST, host, re.IGNORECASE):
             found.append(("domain", host))
     return found
@@ -113,7 +128,7 @@ def extract(transcript: list[dict]) -> list[dict]:
 
     artifacts = []
     for (kind, value), where in turns.items():
-        artifact = {"type": kind, "value": value, "evidence": {"turns": where}}
+        artifact = {"type": kind, "value": value, "evidence": {"extracted_from": "chat_turn", "turns": where}}
         if kind in ("url", "domain", "email"):
             artifact["defanged"] = True
         artifacts.append(artifact)

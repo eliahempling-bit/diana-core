@@ -45,8 +45,10 @@ class DecoyTransport(ABC):
 
 - The simulator has `is_live = False`.
 - A transport never uses the user's own number or name.
-- Received text is defanged before it is saved.
+- Received text is defanged, and link queries are dropped, before it is saved.
 
 ## Flow
 
-`scam text -> Incident -> decoy chat -> IntelArtifact[] -> a person decides -> Report`
+`scam text -> Incident -> decoy chat and link investigation -> IntelArtifact[] -> Report`
+
+A person can decide at any time, on the incident and on each artifact. Everything starts as `pending`.

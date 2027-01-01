@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://diana.invalid/schemas/incident.schema.json",
   "title": "Incident",
-  "description": "One scam Diana met. The artifacts are the result; the transcript is backing data.",
+  "description": "One scam Diana met. The artifacts are the result; the transcript is backing data. The sender's number is left out on purpose.",
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "source", "created_at", "human_decision", "artifacts"],
@@ -11,7 +11,10 @@
     "source": { "$ref": "intel_artifact.schema.json#/$defs/source" },
     "created_at": { "type": "string", "format": "date-time" },
     "scam_type": { "type": "string", "examples": ["parcel", "family_impersonation"] },
-    "human_decision": { "$ref": "#/$defs/human_decision" },
+    "human_decision": {
+      "description": "Whether a person confirmed that this is a scam. Works without any artifacts.",
+      "$ref": "intel_artifact.schema.json#/$defs/human_decision"
+    },
     "artifacts": {
       "description": "Primary output. Empty when nothing has been found yet.",
       "type": "array",
@@ -24,10 +27,6 @@
     }
   },
   "$defs": {
-    "human_decision": {
-      "description": "Only a person may set confirmed or rejected.",
-      "enum": ["pending", "confirmed", "rejected"]
-    },
     "turn": {
       "type": "object",
       "additionalProperties": false,
@@ -36,10 +35,8 @@
         "turn": { "type": "integer", "minimum": 1 },
         "speaker": { "enum": ["scammer", "decoy"] },
         "text": {
-          "description": "Any link or domain must already be defanged. The pattern catches http(s):// and www. only; code must handle bare domains.",
-          "type": "string",
           "minLength": 1,
-          "not": { "pattern": "[hH][tT][tT][pP][sS]?://|[wW][wW][wW]\\." }
+          "$ref": "intel_artifact.schema.json#/$defs/safe_text"
         },
         "defanged": { "const": true },
         "at": { "type": "string", "format": "date-time" }

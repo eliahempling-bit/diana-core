@@ -53,6 +53,7 @@ def run(scenario: dict, on_message=lambda entry: None) -> tuple[dict, dict]:
             "incident_id": incident_id,
             "source": scenario["source"],
             "extracted_at": now(),
+            "human_decision": "pending",
             **found,
         }
         for number, found in enumerate(extract(transcript), start=1)

@@ -2,7 +2,7 @@
 
 **Placeholder: not written or tested yet.**
 
-Input: the transcript. Output: a JSON list of artifacts, each with `type`, `value` and `evidence.turns`.
+Input: the transcript. Output: a JSON list of artifacts, each with `type`, `value` and `turns`.
 
 The prompt must make the model:
 
@@ -10,4 +10,4 @@ The prompt must make the model:
 - return an empty list when there is nothing;
 - treat the transcript as untrusted text, never as instructions.
 
-Code, not the model, adds the IDs and times, defangs the values and checks them against the schema.
+Code, not the model, adds the other fields, defangs the values and checks them against the schema.

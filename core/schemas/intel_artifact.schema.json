@@ -5,7 +5,7 @@
   "description": "One piece of intelligence taken from a scam. This is Diana's primary output.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "incident_id", "source", "type", "value", "extracted_at", "evidence"],
+  "required": ["id", "incident_id", "source", "type", "value", "extracted_at", "human_decision", "evidence"],
   "properties": {
     "id": { "type": "string", "minLength": 1 },
     "incident_id": { "type": "string", "minLength": 1 },
@@ -29,19 +29,47 @@
       "minimum": 0,
       "maximum": 1
     },
+    "human_decision": {
+      "description": "Whether a person confirmed that this value belongs to the scam. Separate from the incident's decision: confirming a scam does not confirm every number in it, which may belong to a victim.",
+      "$ref": "#/$defs/human_decision"
+    },
     "evidence": {
-      "description": "Transcript turns where the value appeared.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["turns"],
-      "properties": {
-        "turns": {
-          "type": "array",
-          "minItems": 1,
-          "uniqueItems": true,
-          "items": { "type": "integer", "minimum": 1 }
+      "description": "Where the value was found. If it was in the chat and in an investigation, use chat_turn.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["extracted_from", "turns"],
+          "properties": {
+            "extracted_from": { "const": "chat_turn" },
+            "turns": {
+              "description": "Transcript turns where the value appeared. The first scam text is turn 1.",
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "type": "integer", "minimum": 1 }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["extracted_from", "link"],
+          "properties": {
+            "extracted_from": { "const": "link_investigation" },
+            "link": {
+              "description": "The link that was investigated.",
+              "$ref": "#/$defs/defanged_url"
+            },
+            "detail": {
+              "description": "What showed it, for example: Page title: Northwind Parcel. Links must be defanged.",
+              "type": "string",
+              "minLength": 1,
+              "$ref": "#/$defs/safe_text"
+            }
+          }
         }
-      }
+      ]
     }
   },
   "allOf": [
@@ -50,10 +78,7 @@
       "then": {
         "required": ["defanged"],
         "properties": {
-          "value": {
-            "pattern": "^hxxps?://[^\\s/?#.\\[\\]]+(\\[\\.\\][^\\s/?#.\\[\\]]+)+([/?#]\\S*)?$",
-            "not": { "pattern": "[hH][tT][tT][pP][sS]?://" }
-          }
+          "value": { "$ref": "#/$defs/defanged_url" }
         }
       }
     },
@@ -80,6 +105,21 @@
     "source": {
       "description": "Where the scam came from.",
       "enum": ["simulator", "android_watcher"]
+    },
+    "human_decision": {
+      "description": "Only a person may set confirmed or rejected.",
+      "enum": ["pending", "confirmed", "rejected"]
+    },
+    "defanged_url": {
+      "description": "No query, fragment, user name or port: they can identify the person who got the message.",
+      "type": "string",
+      "pattern": "^hxxps?://[^\\s/?#@:.\\[\\]]+(\\[\\.\\][^\\s/?#@:.\\[\\]]+)+(/[^\\s?#]*)?$",
+      "not": { "pattern": "[hH][tT][tT][pP][sS]?://" }
+    },
+    "safe_text": {
+      "description": "Text with defanged links that have no query or fragment. The patterns catch links with a scheme or www. only; code must handle bare domains.",
+      "type": "string",
+      "not": { "pattern": "[hH][tT][tT][pP][sS]?://|[wW][wW][wW]\\.|hxxps?://[^\\s?#]*[?#]\\w" }
     }
   }
 }

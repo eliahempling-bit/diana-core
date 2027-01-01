@@ -33,7 +33,9 @@ rules, not AI, pull out the links, numbers and names.
 
 - Live messages are off: `ALLOW_LIVE_OUTBOUND = False` is hard-coded in `demo/transport.py`, which refuses to send them.
 - Links, domains and email addresses are stored defanged (`hxxps://example[.]test`), so nobody opens one by accident.
-- Only a person can confirm a scam. Reports are never sent automatically.
+- Everything after `?` or `#` in a link is dropped, because it can identify the person who got the message.
+- Only a person can confirm a scam, and each thing she caught is confirmed separately. Reports are never sent automatically.
+- The number a text came from is not recorded. Numbers written inside the text are.
 - Scenarios use invented companies, `.test` sites and fictional phone numbers only.
 
 ## Licence

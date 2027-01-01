@@ -11,12 +11,14 @@
     "incident_id": { "type": "string", "minLength": 1 },
     "source": { "$ref": "intel_artifact.schema.json#/$defs/source" },
     "generated_at": { "type": "string", "format": "date-time" },
-    "human_decision": { "$ref": "incident.schema.json#/$defs/human_decision" },
+    "human_decision": {
+      "description": "The incident's decision when the report was made.",
+      "$ref": "intel_artifact.schema.json#/$defs/human_decision"
+    },
     "summary": {
       "description": "Plain words for the person who got the scam. Links must be defanged.",
-      "type": "string",
       "minLength": 1,
-      "not": { "pattern": "[hH][tT][tT][pP][sS]?://|[wW][wW][wW]\\." }
+      "$ref": "intel_artifact.schema.json#/$defs/safe_text"
     },
     "artifacts": {
       "type": "array",
