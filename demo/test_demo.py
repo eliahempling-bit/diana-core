@@ -82,6 +82,18 @@ class Extract(unittest.TestCase):
             with self.subTest(text):
                 self.assertEqual(caught(text), set())
 
+    def test_malformed_links_are_defanged_but_not_caught(self):
+        for text, safe in {
+            "http://a..com": "hxxp://a[.][.]com",
+            "http://a..com/pay?id=1": "hxxp://a[.][.]com/pay",
+            "https://.fake.com/x": "hxxps://[.]fake[.]com/x",
+            "http://foo:bar.com/x": "hxxp://foo:bar[.]com/x",
+        }.items():
+            with self.subTest(text):
+                self.assertEqual(defang(text), safe)
+                self.assertEqual(caught(text), set())
+        self.assertIn(("domain", "fake[.]com"), caught("http://a..com or http://fake.com"), "the next link still counts")
+
     def test_phone_numbers(self):
         for number in ("+1 202-555-0147", "07700 900123", "(202) 555-0147", "202-555-0147"):
             with self.subTest(number):

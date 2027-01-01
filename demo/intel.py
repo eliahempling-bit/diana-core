@@ -33,6 +33,14 @@ COMMON_ENDINGS = set(
     "uk ca au de fr eu ng il pl nl test example invalid".split()
 )
 
+# What the schema accepts. Something odd like "http://a..com" stays readable in the chat but is not listed as caught.
+SAFE_HOST = r"[^\s/?#@:.\[\]]+(?:\[\.\][^\s/?#@:.\[\]]+)+"
+SAFE = {
+    "url": re.compile(rf"hxxps?://{SAFE_HOST}(?:/[^\s?#]*)?"),
+    "domain": re.compile(SAFE_HOST),
+    "email": re.compile(rf"[^\s@]+@{SAFE_HOST}"),
+}
+
 
 def _dots(text: str) -> str:
     return re.sub(DOT, "[.]", text)
@@ -115,6 +123,8 @@ def extract(transcript: list[dict]) -> list[dict]:
         found += _from_links(text)
         found += [("phone_number", m[0]) for m in PHONE.finditer(LINK.sub(" | ", text))]
         for item in found:
+            if item[0] in SAFE and not SAFE[item[0]].fullmatch(item[1]):
+                continue
             seen = turns.setdefault(item, [])
             if entry["turn"] not in seen:
                 seen.append(entry["turn"])
