@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://diana.invalid/schemas/intel_artifact.schema.json",
+  "title": "IntelArtifact",
+  "description": "One piece of intelligence taken from a scam. This is Diana's primary output.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "incident_id", "source", "type", "value", "extracted_at", "evidence"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "incident_id": { "type": "string", "minLength": 1 },
+    "source": { "$ref": "#/$defs/source" },
+    "type": {
+      "enum": ["url", "domain", "email", "phone_number", "payment_account", "crypto_wallet", "impersonated_brand"]
+    },
+    "value": {
+      "description": "URLs, domains and emails must be defanged. Phone numbers and accounts may belong to victims.",
+      "type": "string",
+      "minLength": 1
+    },
+    "defanged": {
+      "description": "Required for url, domain and email. Never false.",
+      "const": true
+    },
+    "extracted_at": { "type": "string", "format": "date-time" },
+    "confidence": {
+      "description": "How sure the extractor is. It does not confirm a scam.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "evidence": {
+      "description": "Transcript turns where the value appeared.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["turns"],
+      "properties": {
+        "turns": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "integer", "minimum": 1 }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "type": { "const": "url" } }, "required": ["type"] },
+      "then": {
+        "required": ["defanged"],
+        "properties": {
+          "value": {
+            "pattern": "^hxxps?://[^\\s/?#.\\[\\]]+(\\[\\.\\][^\\s/?#.\\[\\]]+)+([/?#]\\S*)?$",
+            "not": { "pattern": "[hH][tT][tT][pP][sS]?://" }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "domain" } }, "required": ["type"] },
+      "then": {
+        "required": ["defanged"],
+        "properties": {
+          "value": { "pattern": "^[^\\s/?#@:.\\[\\]]+(\\[\\.\\][^\\s/?#@:.\\[\\]]+)+$" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "email" } }, "required": ["type"] },
+      "then": {
+        "required": ["defanged"],
+        "properties": {
+          "value": { "pattern": "^[^\\s@]+@[^\\s/?#@:.\\[\\]]+(\\[\\.\\][^\\s/?#@:.\\[\\]]+)+$" }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "source": {
+      "description": "Where the scam came from.",
+      "enum": ["simulator", "android_watcher"]
+    }
+  }
+}

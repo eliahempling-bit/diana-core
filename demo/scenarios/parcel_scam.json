@@ -1,0 +1,48 @@
+{
+  "id": "parcel_scam",
+  "title": "Held parcel, small fee",
+  "description": "A made-up scam. The company, people, sites and numbers are invented.",
+  "source": "simulator",
+  "scam_type": "parcel",
+  "transcript": [
+    {
+      "turn": 1,
+      "speaker": "scammer",
+      "text": "Northwind Parcel: your package is on hold. Pay the 1.99 redelivery fee today: hxxps://parcel-redelivery[.]test/track",
+      "defanged": true
+    },
+    {
+      "turn": 2,
+      "speaker": "decoy",
+      "text": "Oh no, is it the slippers I ordered? I pressed it but the page is all white. Is there another way?",
+      "defanged": true
+    },
+    {
+      "turn": 3,
+      "speaker": "scammer",
+      "text": "Yes madam, use our backup page: hxxps://northwind-fees[.]test/pay. Do it in 1 hour or the package is returned.",
+      "defanged": true
+    },
+    {
+      "turn": 4,
+      "speaker": "decoy",
+      "text": "I'm slow with these things, sorry. My grandson usually does it. Can I talk to someone at your office?",
+      "defanged": true
+    },
+    {
+      "turn": 5,
+      "speaker": "scammer",
+      "text": "Call our agent on +1 202-555-0147 or write to agent@northwind-fees[.]test. Have your card ready.",
+      "defanged": true
+    }
+  ],
+  "expected_artifacts": [
+    { "type": "impersonated_brand", "value": "Northwind Parcel", "evidence": { "turns": [1] } },
+    { "type": "url", "value": "hxxps://parcel-redelivery[.]test/track", "defanged": true, "evidence": { "turns": [1] } },
+    { "type": "domain", "value": "parcel-redelivery[.]test", "defanged": true, "evidence": { "turns": [1] } },
+    { "type": "url", "value": "hxxps://northwind-fees[.]test/pay", "defanged": true, "evidence": { "turns": [3] } },
+    { "type": "domain", "value": "northwind-fees[.]test", "defanged": true, "evidence": { "turns": [3, 5] } },
+    { "type": "phone_number", "value": "+1 202-555-0147", "evidence": { "turns": [5] } },
+    { "type": "email", "value": "agent@northwind-fees[.]test", "defanged": true, "evidence": { "turns": [5] } }
+  ]
+}
